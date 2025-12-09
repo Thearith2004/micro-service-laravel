@@ -1,0 +1,63 @@
+# ============================================
+# JWT Keys - Security Critical!
+# ============================================
+# Keep private key secret - NEVER commit this!
+storage/jwt-keys/private.pem
+*.pem
+!storage/jwt-keys/public.pem
+
+# ============================================
+# Environment & Configuration Files
+# ============================================
+.env
+.env.*
+!.env.example
+*.env.local
+*.env.*.local
+
+# ============================================
+# IDE & Editor Files
+# ============================================
+.idea/
+.vscode/
+.fleet/
+.zed/
+.phpactor.json
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ============================================
+# Docker & Infrastructure
+# ============================================
+docker-compose.override.yml
+.docker/
+
+# ============================================
+# Logs & Temporary Files
+# ============================================
+*.log
+*.cache
+.phpunit.result.cache
+.phpunit.cache/
+
+# ============================================
+# Dependencies (if using root-level)
+# ============================================
+/vendor/
+/node_modules/
+
+# ============================================
+# Build & Compiled Files
+# ============================================
+/public/build/
+/public/hot/
+/public/storage
+
+# ============================================
+# Storage & Cache (project-level)
+# ============================================
+# Allow .gitkeep to track the directory structure
+!storage/jwt-keys/.gitkeep

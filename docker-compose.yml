@@ -1,0 +1,152 @@
+version: '3.9'
+
+services:
+  # ===== Redis =====
+  redis:
+    image: redis:7
+    ports: 
+      - "6379:6379"
+    networks:
+      - internal_net
+
+  # ===== API Gateway (No DB) =====
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_KEY: "base64:slCbjiQu34wjMomCEU3oovS0fdeRUWfeZUMbJcsK4TM="
+      APP_CIPHER: "aes-256-cbc"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
+      QUEUE_CONNECTION: redis
+      IAM_URL: http://iam-service:8000
+      PRODUCT_URL: http://product-service:8000
+      JWT_ALGO: "RS256"
+      JWT_PUBLIC_KEY: "file:///var/www/html/storage/jwt-keys/public.pem"
+      JWT_PRIVATE_KEY: "file:///var/www/html/storage/jwt-keys/private.pem"
+    volumes:
+      - ./api-gateway:/var/www/html
+      - ./storage/jwt-keys:/var/www/html/storage/jwt-keys
+      - ./shared:/var/www/html/shared
+      - /var/www/html/vendor
+    ports: 
+      - "8000:8000"   # expose to outside world
+    depends_on:
+      - redis
+      - iam-service
+      - product-service
+    networks:
+      - internal_net
+
+  # ===== IAM Service (with MySQL DB) =====
+  iam-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: iam
+      MYSQL_ROOT_PASSWORD: secret
+    ports: 
+      - "3308:3306"
+    volumes:
+      - iam_db_data:/var/lib/mysql
+    networks:
+      - internal_net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  iam-service:
+    build:
+      context: ./services/iam-service
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_KEY: "base64:Ml9/rdafhzN69WoO/wkR0GX+rrj3LlODYuZqitHuInI="
+      APP_CIPHER: "aes-256-cbc"
+      DB_CONNECTION: mysql
+      DB_HOST: iam-db
+      DB_PORT: 3306
+      DB_DATABASE: iam
+      DB_USERNAME: root
+      DB_PASSWORD: secret
+      JWT_ALGO: "RS256"
+      JWT_PUBLIC_KEY: "file:///var/www/html/storage/jwt-keys/public.pem"
+      JWT_PRIVATE_KEY: "file:///var/www/html/storage/jwt-keys/private.pem"
+    volumes:
+    - ./services/iam-service:/var/www/html
+    - ./storage/jwt-keys:/var/www/html/storage/jwt-keys  # ADD THIS LINE
+    - /var/www/html/vendor
+    ports:
+      - "8001:8000"   # external port 8001 -> internal 8000
+    depends_on:
+      iam-db:
+        condition: service_healthy
+    networks:
+      - internal_net
+
+  # ===== Product Service (with MySQL DB) =====
+  product-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: product
+      MYSQL_ROOT_PASSWORD: secret
+    ports: 
+      - "3309:3306"
+    volumes:
+      - product_db_data:/var/lib/mysql
+    networks:
+      - internal_net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  product-service:
+    build:
+      context: ./services/product-service
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_KEY: "base64:abc123YOURKEYHERE==" # replace with generated key
+      APP_CIPHER: "aes-256-cbc"
+      DB_CONNECTION: mysql
+      DB_HOST: product-db
+      DB_PORT: 3306
+      DB_DATABASE: product
+      DB_USERNAME: root
+      DB_PASSWORD: secret
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      IAM_URL: http://iam-service:8000
+      JWT_ALGO: "RS256"
+      JWT_PUBLIC_KEY: "file:///var/www/html/storage/jwt-keys/public.pem"
+      JWT_PRIVATE_KEY: "file:///var/www/html/storage/jwt-keys/private.pem"
+    volumes:
+    - ./services/product-service:/var/www/html
+    - ./storage/jwt-keys:/var/www/html/storage/jwt-keys  # ADD THIS LINE
+    - /var/www/html/vendor
+    ports:
+      - "8002:8000"   # external port 8002 -> internal 8000
+    depends_on:
+      product-db:
+        condition: service_healthy
+      iam-service:
+        condition: service_started
+    networks:
+      - internal_net
+
+# ===== Networks =====
+networks:
+  internal_net:
+
+# ===== Volumes =====
+volumes:
+  iam_db_data:
+  product_db_data:
